@@ -1,0 +1,317 @@
+package io.github.nadeemiqbal.promptbar
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
+
+/**
+ * The composer bar — multi-line auto-growing textfield with attachment chips above, a quick-prompt
+ * template row, slash/mention autocomplete dropdowns, voice button, model selector slot, and a
+ * Send/Sending/Stop button driven by [state]'s lifecycle.
+ *
+ * Test tags:
+ *  - root: `prompt_bar`
+ *  - textfield: `prompt_bar_textfield`
+ *  - send button: `prompt_bar_send`
+ *  - voice button: `prompt_bar_voice`
+ *  - templates row: `prompt_bar_templates`
+ *  - attachments row: `prompt_bar_attachments`
+ *  - slash panel: `prompt_bar_slash_panel`
+ *  - mention panel: `prompt_bar_mention_panel`
+ *  - token counter: `prompt_bar_counter`
+ */
+@Composable
+fun PromptBar(
+    state: PromptBarState,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+    onStop: (() -> Unit)? = null,
+    onVoiceTap: (() -> Unit)? = null,
+    placeholder: String = PromptBarDefaults.DefaultPlaceholder,
+    slashCommands: List<SlashCommand> = emptyList(),
+    mentionProvider: MentionProvider = MentionProvider.Empty,
+    templates: List<PromptTemplate> = emptyList(),
+    showCounter: Boolean = true,
+    modelSelector: (@Composable () -> Unit)? = null,
+    customAttachmentPreview: ((PromptAttachment) -> (@Composable () -> Unit)?)? = null,
+) {
+    val focusManager = LocalFocusManager.current
+
+    Column(
+        modifier = modifier.testTag("prompt_bar"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Autocomplete panels float above the input.
+        when (val trigger = state.activeTrigger) {
+            is ActiveTrigger.Slash -> SlashAutocompletePanel(
+                commands = slashCommands,
+                query = trigger.query,
+                onSelect = { command ->
+                    val insertion = insertTriggerReplacement(
+                        text = state.fieldValue.text,
+                        caretPosition = state.fieldValue.selection.end,
+                        trigger = trigger,
+                        replacement = "/${command.name}",
+                    )
+                    state.fieldValue = TextFieldValue(
+                        text = insertion.newText,
+                        selection = androidx.compose.ui.text.TextRange(insertion.newCaretPosition),
+                    )
+                    command()
+                },
+            )
+            is ActiveTrigger.Mention -> MentionAutocompletePanel(
+                provider = mentionProvider,
+                query = trigger.query,
+                onSelect = { mention ->
+                    val insertion = insertTriggerReplacement(
+                        text = state.fieldValue.text,
+                        caretPosition = state.fieldValue.selection.end,
+                        trigger = trigger,
+                        replacement = "@${mention.display}",
+                    )
+                    state.fieldValue = TextFieldValue(
+                        text = insertion.newText,
+                        selection = androidx.compose.ui.text.TextRange(insertion.newCaretPosition),
+                    )
+                },
+            )
+            ActiveTrigger.None -> { /* no panel */ }
+        }
+
+        // Templates row — shown above the input when there's no autocomplete active and no input.
+        if (templates.isNotEmpty() && state.text.isEmpty() && state.activeTrigger == ActiveTrigger.None) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("prompt_bar_templates"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(templates) { template ->
+                    Surface(
+                        modifier = Modifier
+                            .clip(PromptBarDefaults.chipShape)
+                            .testTag("prompt_bar_template_${template.label}"),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = PromptBarDefaults.chipShape,
+                        onClick = { state.applyTemplate(template) },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            template.icon?.invoke()
+                            Text(
+                                template.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = PromptBarDefaults.container(),
+            shape = PromptBarDefaults.shape,
+            tonalElevation = 1.dp,
+        ) {
+            Column(modifier = Modifier.padding(PromptBarDefaults.contentPadding)) {
+                // Attachment chips above the textfield.
+                if (state.attachments.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("prompt_bar_attachments"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 8.dp),
+                    ) {
+                        items(state.attachments, key = { it.id }) { attachment ->
+                            AttachmentChip(
+                                attachment = attachment,
+                                onRemove = { state.removeAttachment(attachment.id) },
+                                customPreview = customAttachmentPreview?.invoke(attachment),
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    // Auto-growing multi-line BasicTextField.
+                    Box(modifier = Modifier.weight(1f)) {
+                        BasicTextField(
+                            value = state.fieldValue,
+                            onValueChange = { state.fieldValue = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("prompt_bar_textfield")
+                                .padding(vertical = 8.dp)
+                                .onKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.Enter && !event.isShiftPressed) {
+                                        if (state.sendState == SendState.Ready) {
+                                            onSend()
+                                            return@onKeyEvent true
+                                        }
+                                    }
+                                    false
+                                },
+                            textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Send,
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onSend = {
+                                    if (state.sendState == SendState.Ready) {
+                                        onSend()
+                                        focusManager.clearFocus()
+                                    }
+                                },
+                            ),
+                            decorationBox = { inner ->
+                                if (state.text.isEmpty()) {
+                                    Text(
+                                        placeholder,
+                                        style = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                                    )
+                                }
+                                inner()
+                            },
+                        )
+                    }
+                }
+
+                // Bottom bar: voice button, model selector, char/token counter, send button.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onVoiceTap != null) {
+                        IconButton(
+                            onClick = onVoiceTap,
+                            modifier = Modifier.testTag("prompt_bar_voice"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Mic,
+                                contentDescription = "Voice input",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    if (modelSelector != null) {
+                        modelSelector()
+                    }
+                    if (showCounter) {
+                        Text(
+                            "${state.charCount} chars · ~${state.tokenCount} tokens",
+                            modifier = Modifier.testTag("prompt_bar_counter"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f))
+                    SendStopButton(
+                        sendState = state.sendState,
+                        onSend = onSend,
+                        onStop = onStop ?: {},
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The single-button Send → Sending → Stop state machine. Visual state derives from `sendState`.
+ *
+ * - [SendState.Disabled] — disabled with the Send icon.
+ * - [SendState.Ready] — enabled with the Send icon, fires [onSend].
+ * - [SendState.Sending] — shows a CircularProgressIndicator; click is a no-op.
+ * - [SendState.Streaming] — shows the Stop icon, fires [onStop].
+ */
+@Composable
+fun SendStopButton(
+    sendState: SendState,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilledIconButton(
+        onClick = {
+            when (sendState) {
+                SendState.Ready -> onSend()
+                SendState.Streaming -> onStop()
+                SendState.Sending, SendState.Disabled -> { /* no-op */ }
+            }
+        },
+        modifier = modifier
+            .size(40.dp)
+            .testTag("prompt_bar_send"),
+        enabled = sendState == SendState.Ready || sendState == SendState.Streaming,
+    ) {
+        when (sendState) {
+            SendState.Sending -> CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+            SendState.Streaming -> Icon(
+                imageVector = Icons.Outlined.Stop,
+                contentDescription = "Stop generating",
+            )
+            else -> Icon(
+                imageVector = Icons.Outlined.Send,
+                contentDescription = "Send",
+            )
+        }
+    }
+}
+
