@@ -44,6 +44,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":prompt-bar"))
+            // Pair with llm-typewriter for the demo — assistant responses stream in with
+            // live markdown + syntax-highlighted code blocks; Send/Stop button syncs to the
+            // typewriter's streaming state. Two libraries together = the AI chat starter kit.
+            implementation("io.github.nadeemiqbal:llm-typewriter:0.1.1")
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)

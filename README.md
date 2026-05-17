@@ -10,6 +10,12 @@ headless `PromptBarState`.
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Build](https://github.com/NadeemIqbal/prompt-bar/actions/workflows/build.yml/badge.svg)](https://github.com/NadeemIqbal/prompt-bar/actions/workflows/build.yml)
 
+<p align="center">
+  <img src="docs/hero.gif" width="320" alt="PromptBar driving a fake LLM chat with slash commands, attachments, send/stop, and llm-typewriter streaming markdown responses on iOS" />
+</p>
+
+> **Pairs naturally with [`llm-typewriter`](https://github.com/NadeemIqbal/llm-typewriter)** — see the sample app for the full "AI chat starter kit" wiring (Send/Stop button auto-syncs with the typewriter's streaming state; the demo above shows it in action on iOS).
+
 ## Why
 
 The Compose Multiplatform ecosystem has **no AI-focused chat composer** today. Stream Chat ships
