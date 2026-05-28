@@ -48,6 +48,8 @@ import io.github.nadeemiqbal.promptbar.ModelOption
 import io.github.nadeemiqbal.promptbar.PromptAttachment
 import io.github.nadeemiqbal.promptbar.PromptBar
 import io.github.nadeemiqbal.promptbar.PromptBarDefaults
+import io.github.nadeemiqbal.promptbar.voice.PromptBarWithVoice
+import io.github.nadeemiqbal.promptbar.voice.rememberVoiceAttachmentStore
 import io.github.nadeemiqbal.promptbar.PromptTemplate
 import io.github.nadeemiqbal.promptbar.SlashCommand
 import io.github.nadeemiqbal.promptbar.rememberPromptBarState
@@ -144,6 +146,7 @@ private val FakeReplies = listOf(
 @Composable
 private fun ChatScreen() {
     val promptState = rememberPromptBarState()
+    val voiceStore = rememberVoiceAttachmentStore()
     val scope = rememberCoroutineScope()
 
     val messages = remember { mutableStateListOf<ChatItem>() }
@@ -242,16 +245,24 @@ private fun ChatScreen() {
 
         // Composer
         Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            PromptBar(
+            PromptBarWithVoice(
                 state = promptState,
+                voiceStore = voiceStore,
                 onSend = {
-                    if (promptState.text.isBlank() && promptState.attachments.isEmpty()) return@PromptBar
+                    if (promptState.text.isBlank() && promptState.attachments.isEmpty()) return@PromptBarWithVoice
                     val userId = nextId++
+                    // Claim any voice attachments' bytes from the store. The demo doesn't actually
+                    // upload them anywhere, but the side effect surfaces them in the chat
+                    // bubble's attachment summary so we can confirm the wiring is real.
+                    val voiceCount = promptState.attachments.count { att ->
+                        voiceStore.take(att.id) != null
+                    }
                     val userText = buildString {
                         append(promptState.text.trim())
                         if (promptState.attachments.isNotEmpty()) {
                             append("\n[${promptState.attachments.size} attachment(s): ")
                             append(promptState.attachments.joinToString(", ") { it.displayName })
+                            if (voiceCount > 0) append("; $voiceCount voice")
                             append("]")
                         }
                     }
@@ -296,17 +307,9 @@ private fun ChatScreen() {
                     // coroutine cancellation to propagate.
                     promptState.markReady()
                 },
-                onVoiceTap = {
-                    // Pretend a mic recording started — drop a placeholder attachment chip.
-                    promptState.addAttachment(
-                        PromptAttachment(
-                            id = "voice-${nextId++}",
-                            displayName = "Voice note",
-                            preview = AttachmentPreview.File("wav"),
-                            sizeLabel = "12s",
-                        ),
-                    )
-                },
+                // onVoiceTap is gone in the new PromptBarWithVoice composable: voice recording
+                // is wired in via the voice-message + voice-message-audio companion, so the
+                // fake-attachment placeholder this sample used to drop is no longer needed.
                 slashCommands = slashCommands,
                 mentionProvider = mentionProvider,
                 templates = templates,

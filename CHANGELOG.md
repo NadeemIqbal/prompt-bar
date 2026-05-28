@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-05-29
+
+### Added
+
+- **New artifact: `prompt-bar-voice`** at the matching `0.2.0`. Drop-in companion that wires
+  the platform mic into prompt-bar via `voice-message` + `voice-message-audio` (both at
+  `0.3.0`). Use `PromptBarWithVoice` in place of `PromptBar` and the inert mic icon is replaced
+  with a real hold-to-record control. Completed recordings appear as voice attachment chips
+  above the text field; the raw `VoiceAudio` bytes are addressable by attachment id through
+  the new `VoiceAttachmentStore`.
+- **`AttachmentPreview.Voice(durationSeconds, samples)`** variant on `PromptAttachment`. Lets
+  the attachment chip carry per-bar amplitude data so its preview can match the waveform the
+  user saw while recording. The chip is rendered with an `Icons.Outlined.GraphicEq` icon by
+  default; use `customAttachmentPreview` to swap in a richer visual.
+
+### Notes
+
+- The core `prompt-bar` artifact takes no new dependencies. Voice support is strictly opt-in
+  through the `prompt-bar-voice` companion.
+- Adding `Voice` to the `sealed class AttachmentPreview` is technically a source-incompatible
+  change for callers who exhaustively `when`-match on the variants without an `else` branch.
+  Most consumers let prompt-bar render attachments and only inspect the variant inside
+  `customAttachmentPreview`, so the practical break is small. Bumped to a minor version
+  (`0.2.0`) rather than a patch out of an abundance of caution.
+
 ## [0.1.0] - 2026-05-17
 
 ### Added

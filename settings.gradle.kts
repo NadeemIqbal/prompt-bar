@@ -28,6 +28,7 @@ dependencyResolutionManagement {
 rootProject.name = "prompt-bar"
 
 include(":prompt-bar")
+include(":prompt-bar-voice")
 include(":sample:composeApp")
 include(":sample:androidApp")
 include(":sample:desktopApp")

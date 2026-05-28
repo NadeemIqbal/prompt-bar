@@ -9,11 +9,27 @@ import androidx.compose.runtime.Immutable
  * itself — pickers fill these values from your platform layer (FileKit, native pickers, etc.).
  */
 sealed class AttachmentPreview {
-    /** A bitmap-style image — the renderer is responsible for actually drawing the bytes. */
+    /** A bitmap-style image. The renderer is responsible for actually drawing the bytes. */
     data class Image(val sourceTag: String) : AttachmentPreview()
 
-    /** A non-image file — show an icon with the extension label. */
+    /** A non-image file. Show an icon with the extension label. */
     data class File(val extension: String) : AttachmentPreview()
+
+    /**
+     * A captured voice message. The chip renders a compact waveform built from [samples] plus a
+     * `m:ss` duration label. Audio bytes are NOT carried in the preview to keep `PromptAttachment`
+     * lightweight: pair with the `prompt-bar-voice` companion artifact (or your own side map) to
+     * keep the actual `VoiceAudio` bytes addressable by the attachment id.
+     *
+     * @param durationSeconds total recording length, used to render the timer next to the
+     *   waveform.
+     * @param samples per-bar amplitude readings (`0f..1f`) that drove the recorder's live
+     *   waveform. Re-used here so the chip's preview matches what the user saw while recording.
+     */
+    data class Voice(
+        val durationSeconds: Int,
+        val samples: List<Float>,
+    ) : AttachmentPreview()
 }
 
 /** One attachment chip in the [PromptBarState.attachments] list. */

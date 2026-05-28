@@ -41,9 +41,37 @@ issues. PromptBar is the **first CMP composer that ships those features as a coh
 
 ```kotlin
 dependencies {
-    implementation("io.github.nadeemiqbal:prompt-bar:0.1.0")
+    implementation("io.github.nadeemiqbal:prompt-bar:0.2.0")
+
+    // Optional: drop-in hold-to-record voice button wired via voice-message-audio.
+    // Use `PromptBarWithVoice` in place of `PromptBar` and the mic just works.
+    implementation("io.github.nadeemiqbal:prompt-bar-voice:0.2.0")
 }
 ```
+
+### Voice (optional)
+
+```kotlin
+val promptState = rememberPromptBarState()
+val voiceStore = rememberVoiceAttachmentStore()
+
+PromptBarWithVoice(
+    state = promptState,
+    voiceStore = voiceStore,
+    onSend = {
+        val text = promptState.text
+        val voiceAudios = promptState.attachments
+            .mapNotNull { att -> voiceStore.take(att.id)?.let { att.id to it } }
+            .toMap()
+        upload(text, voiceAudios)
+        promptState.reset()
+    },
+)
+```
+
+Voice messages appear as `AttachmentPreview.Voice` chips above the textfield while the user is
+still composing. On send, iterate `state.attachments` and use `voiceStore.take(id)` to claim
+the raw `VoiceAudio` bytes for upload.
 
 ## Usage
 

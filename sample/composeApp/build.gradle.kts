@@ -44,8 +44,12 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":prompt-bar"))
-            // Pair with llm-typewriter for the demo — assistant responses stream in with
-            // live markdown + syntax-highlighted code blocks; Send/Stop button syncs to the
+            // prompt-bar-voice swaps the inert mic icon for a real hold-to-record control wired
+            // to voice-message-audio. Captures get turned into voice attachment chips that the
+            // demo's onSend handler can iterate alongside text + other attachments.
+            implementation(project(":prompt-bar-voice"))
+            // Pair with llm-typewriter for the demo: assistant responses stream in with live
+            // markdown + syntax-highlighted code blocks; Send/Stop button syncs to the
             // typewriter's streaming state. Two libraries together = the AI chat starter kit.
             implementation("io.github.nadeemiqbal:llm-typewriter:0.1.1")
             implementation(compose.runtime)
