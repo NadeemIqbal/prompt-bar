@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +86,10 @@ fun PromptBarWithVoice(
     mentionProvider: MentionProvider = MentionProvider.Empty,
     templates: List<PromptTemplate> = emptyList(),
     showCounter: Boolean = true,
+    colors: io.github.nadeemiqbal.promptbar.PromptBarColors = io.github.nadeemiqbal.promptbar.PromptBarDefaults.colors(),
+    icons: io.github.nadeemiqbal.promptbar.PromptBarIcons = io.github.nadeemiqbal.promptbar.PromptBarDefaults.icons(),
+    shape: androidx.compose.ui.graphics.Shape = io.github.nadeemiqbal.promptbar.PromptBarDefaults.shape,
+    chipShape: androidx.compose.ui.graphics.Shape = io.github.nadeemiqbal.promptbar.PromptBarDefaults.chipShape,
     modelSelector: (@Composable () -> Unit)? = null,
     customAttachmentPreview: ((PromptAttachment) -> (@Composable () -> Unit)?)? = null,
 ) {
@@ -119,6 +125,10 @@ fun PromptBarWithVoice(
         mentionProvider = mentionProvider,
         templates = templates,
         showCounter = showCounter,
+        colors = colors,
+        icons = icons,
+        shape = shape,
+        chipShape = chipShape,
         modelSelector = modelSelector,
         customAttachmentPreview = customAttachmentPreview,
         trailingButton = { sendState ->
@@ -138,10 +148,17 @@ fun PromptBarWithVoice(
     )
 }
 
+private enum class TrailingKind { Mic, LockedSend, Send }
+
 /**
- * The morphing trailing control. Shows the hold-to-record mic when the field is empty and the
- * recorder isn't locked; otherwise shows the Send/Stop button. While locked, tapping Send
- * delivers the locked recording.
+ * The morphing trailing control. Three states:
+ *
+ * - [TrailingKind.Mic]: field empty and not locked -> hold-to-record mic.
+ * - [TrailingKind.LockedSend]: recording is locked hands-free -> an always-enabled send button
+ *   that delivers the locked recording via `sendFromLock()`. (Crucially NOT the normal
+ *   SendStopButton, whose `enabled` is gated on the text `SendState`, which is `Disabled` while
+ *   the field is empty -> the locked recording could never be sent.)
+ * - [TrailingKind.Send]: field has text -> the normal Send/Stop button.
  */
 @Composable
 private fun TrailingMicOrSend(
@@ -152,23 +169,33 @@ private fun TrailingMicOrSend(
     onStop: () -> Unit,
 ) {
     val locked = recorderState.phase == VoicePhase.RecordingLocked
-    // Mic when: text empty AND not in locked mode. (During Held/Cancelling the mic stays so the
-    // user's finger keeps driving the gesture; locked mode flips to a tap-to-send button.)
-    val showMic = textEmpty && !locked
+    val kind = when {
+        locked -> TrailingKind.LockedSend
+        textEmpty -> TrailingKind.Mic
+        else -> TrailingKind.Send
+    }
     AnimatedContent(
-        targetState = showMic,
+        targetState = kind,
         transitionSpec = {
             (scaleIn(tween(150)) + fadeIn(tween(150))) togetherWith
                 (scaleOut(tween(150)) + fadeOut(tween(150)))
         },
         label = "prompt_bar_voice_morph",
-    ) { mic ->
-        if (mic) {
-            VoiceMicButton(state = recorderState)
-        } else {
-            SendStopButton(
+    ) { target ->
+        when (target) {
+            TrailingKind.Mic -> VoiceMicButton(state = recorderState)
+            TrailingKind.LockedSend -> FilledIconButton(
+                onClick = { recorderState.sendFromLock() },
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Send,
+                    contentDescription = "Send voice message",
+                )
+            }
+            TrailingKind.Send -> SendStopButton(
                 sendState = sendState,
-                onSend = { if (locked) recorderState.sendFromLock() else onSend() },
+                onSend = onSend,
                 onStop = onStop,
             )
         }
@@ -187,10 +214,11 @@ private fun VoiceRecordingStrip(recorderState: VoiceRecorderState) {
     val errorColor = MaterialTheme.colorScheme.error
     val waveColor = if (cancelling) errorColor else MaterialTheme.colorScheme.primary
 
+    // No background: the strip overlays the textfield area transparently so the PromptBar card's
+    // own surface (which carries a 1.dp tonal elevation) shows through and matches exactly. The
+    // placeholder behind it is suppressed by PromptBar while inputOverlay is active.
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(

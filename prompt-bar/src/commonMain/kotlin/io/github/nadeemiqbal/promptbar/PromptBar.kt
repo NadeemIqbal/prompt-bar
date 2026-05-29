@@ -12,14 +12,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Send
-import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -70,6 +68,10 @@ fun PromptBar(
     mentionProvider: MentionProvider = MentionProvider.Empty,
     templates: List<PromptTemplate> = emptyList(),
     showCounter: Boolean = true,
+    colors: PromptBarColors = PromptBarDefaults.colors(),
+    icons: PromptBarIcons = PromptBarDefaults.icons(),
+    shape: Shape = PromptBarDefaults.shape,
+    chipShape: Shape = PromptBarDefaults.chipShape,
     modelSelector: (@Composable () -> Unit)? = null,
     customAttachmentPreview: ((PromptAttachment) -> (@Composable () -> Unit)?)? = null,
     // When provided, replaces the built-in Send/Stop button in the bottom control row. The slot
@@ -162,8 +164,8 @@ fun PromptBar(
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = PromptBarDefaults.container(),
-            shape = PromptBarDefaults.shape,
+            color = colors.container,
+            shape = shape,
             tonalElevation = 1.dp,
         ) {
             Column(modifier = Modifier.padding(PromptBarDefaults.contentPadding)) {
@@ -181,6 +183,9 @@ fun PromptBar(
                                 attachment = attachment,
                                 onRemove = { state.removeAttachment(attachment.id) },
                                 customPreview = customAttachmentPreview?.invoke(attachment),
+                                colors = colors,
+                                icons = icons,
+                                shape = chipShape,
                             )
                         }
                     }
@@ -209,8 +214,8 @@ fun PromptBar(
                                     }
                                     false
                                 },
-                            textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface),
-                            cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                            textStyle = LocalTextStyle.current.copy(color = colors.textColor),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.cursorColor),
                             keyboardOptions = KeyboardOptions(
                                 capitalization = KeyboardCapitalization.Sentences,
                                 imeAction = ImeAction.Send,
@@ -224,10 +229,13 @@ fun PromptBar(
                                 },
                             ),
                             decorationBox = { inner ->
-                                if (state.text.isEmpty()) {
+                                // Hide the placeholder while an input overlay (e.g. the voice
+                                // recording strip) is covering the field, so it doesn't bleed
+                                // through behind a transparent overlay.
+                                if (state.text.isEmpty() && inputOverlay == null) {
                                     Text(
                                         placeholder,
-                                        style = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                                        style = LocalTextStyle.current.copy(color = colors.placeholderColor),
                                     )
                                 }
                                 inner()
@@ -257,9 +265,9 @@ fun PromptBar(
                             modifier = Modifier.testTag("prompt_bar_voice"),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Mic,
+                                imageVector = icons.mic,
                                 contentDescription = "Voice input",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = colors.placeholderColor,
                             )
                         }
                     }
@@ -271,7 +279,7 @@ fun PromptBar(
                             "${state.charCount} chars · ~${state.tokenCount} tokens",
                             modifier = Modifier.testTag("prompt_bar_counter"),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.counterColor,
                         )
                     }
                     Box(modifier = Modifier.weight(1f))
@@ -282,6 +290,8 @@ fun PromptBar(
                             sendState = state.sendState,
                             onSend = onSend,
                             onStop = onStop ?: {},
+                            colors = colors,
+                            icons = icons,
                         )
                     }
                 }
@@ -304,6 +314,8 @@ fun SendStopButton(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    colors: PromptBarColors = PromptBarDefaults.colors(),
+    icons: PromptBarIcons = PromptBarDefaults.icons(),
 ) {
     FilledIconButton(
         onClick = {
@@ -317,19 +329,23 @@ fun SendStopButton(
             .size(40.dp)
             .testTag("prompt_bar_send"),
         enabled = sendState == SendState.Ready || sendState == SendState.Streaming,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = colors.sendButtonContainer,
+            contentColor = colors.sendButtonContent,
+        ),
     ) {
         when (sendState) {
             SendState.Sending -> CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.onPrimary,
+                color = colors.sendButtonContent,
             )
             SendState.Streaming -> Icon(
-                imageVector = Icons.Outlined.Stop,
+                imageVector = icons.stop,
                 contentDescription = "Stop generating",
             )
             else -> Icon(
-                imageVector = Icons.Outlined.Send,
+                imageVector = icons.send,
                 contentDescription = "Send",
             )
         }

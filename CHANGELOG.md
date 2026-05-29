@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-05-29
+
+### Added
+
+- **Theming API.** `PromptBar` now takes `colors: PromptBarColors`, `icons: PromptBarIcons`,
+  `shape`, and `chipShape`. Build the first two with `PromptBarDefaults.colors(...)` /
+  `PromptBarDefaults.icons(...)`, which default every token to the active `MaterialTheme` and the
+  Material Outlined icon set, so you override only what you want to rebrand. Covers container,
+  text, placeholder, cursor, counter, send-button container/content, and attachment-chip colours;
+  and the send / stop / mic / image / file / voice icons. `SendStopButton` and `AttachmentChip`
+  gained matching `colors` / `icons` params. Previously only global `MaterialTheme` re-theming
+  worked and icons/shapes were hardcoded.
+- **`prompt-bar-voice` `PromptBarWithVoice`** WhatsApp-style composer: the trailing button is a
+  hold-to-record mic when the field is empty and morphs (animated) into Send when you type;
+  holding the mic takes over the text-field area with a live recording strip; releasing drops an
+  `AttachmentPreview.Voice` chip. `PromptBarWithVoice` forwards the new theming params too.
+
+### Fixed
+
+- **Locked-mode voice send was impossible.** When a recording locked hands-free, the trailing
+  control fell through to the normal `SendStopButton`, whose `enabled` is gated on the text
+  `SendState` (which is `Disabled` while the field is empty) - so the locked recording could
+  never be sent. Locked mode now shows a dedicated always-enabled send button wired to
+  `sendFromLock()`.
+- **Recording-strip background mismatch.** The strip painted a flat `surface` colour that didn't
+  match the PromptBar card's `surface` + 1.dp tonal elevation, so it looked white against the
+  card. The strip is now transparent and the placeholder behind it is suppressed while the
+  overlay is active, so the card surface shows through and matches exactly.
+
 ## [0.2.0] - 2026-05-29
 
 ### Added
