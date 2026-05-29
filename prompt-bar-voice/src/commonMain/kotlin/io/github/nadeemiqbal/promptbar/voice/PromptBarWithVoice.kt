@@ -201,7 +201,11 @@ private fun TrailingMicOrSend(
         label = "prompt_bar_voice_morph",
     ) { target ->
         when (target) {
-            TrailingKind.Mic -> VoiceMicButton(state = recorderState, colors = recorderColors)
+            TrailingKind.Mic -> VoiceMicButton(
+                state = recorderState,
+                colors = recorderColors,
+                icon = icons.mic,
+            )
             TrailingKind.LockedSend -> FilledIconButton(
                 onClick = { recorderState.sendFromLock() },
                 modifier = Modifier.size(40.dp),
