@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Send
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,12 +42,15 @@ import io.github.nadeemiqbal.promptbar.AttachmentPreview
 import io.github.nadeemiqbal.promptbar.MentionProvider
 import io.github.nadeemiqbal.promptbar.PromptAttachment
 import io.github.nadeemiqbal.promptbar.PromptBar
+import io.github.nadeemiqbal.promptbar.PromptBarColors
 import io.github.nadeemiqbal.promptbar.PromptBarDefaults
+import io.github.nadeemiqbal.promptbar.PromptBarIcons
 import io.github.nadeemiqbal.promptbar.PromptBarState
 import io.github.nadeemiqbal.promptbar.PromptTemplate
 import io.github.nadeemiqbal.promptbar.SendState
 import io.github.nadeemiqbal.promptbar.SendStopButton
 import io.github.nadeemiqbal.promptbar.SlashCommand
+import io.github.nadeemiqbal.voicemessage.VoiceMessageDefaults
 import io.github.nadeemiqbal.voicemessage.VoiceMicButton
 import io.github.nadeemiqbal.voicemessage.VoicePhase
 import io.github.nadeemiqbal.voicemessage.VoiceRecorderState
@@ -86,10 +90,10 @@ fun PromptBarWithVoice(
     mentionProvider: MentionProvider = MentionProvider.Empty,
     templates: List<PromptTemplate> = emptyList(),
     showCounter: Boolean = true,
-    colors: io.github.nadeemiqbal.promptbar.PromptBarColors = io.github.nadeemiqbal.promptbar.PromptBarDefaults.colors(),
-    icons: io.github.nadeemiqbal.promptbar.PromptBarIcons = io.github.nadeemiqbal.promptbar.PromptBarDefaults.icons(),
-    shape: androidx.compose.ui.graphics.Shape = io.github.nadeemiqbal.promptbar.PromptBarDefaults.shape,
-    chipShape: androidx.compose.ui.graphics.Shape = io.github.nadeemiqbal.promptbar.PromptBarDefaults.chipShape,
+    colors: PromptBarColors = PromptBarDefaults.colors(),
+    icons: PromptBarIcons = PromptBarDefaults.icons(),
+    shape: androidx.compose.ui.graphics.Shape = PromptBarDefaults.shape,
+    chipShape: androidx.compose.ui.graphics.Shape = PromptBarDefaults.chipShape,
     modelSelector: (@Composable () -> Unit)? = null,
     customAttachmentPreview: ((PromptAttachment) -> (@Composable () -> Unit)?)? = null,
 ) {
@@ -138,10 +142,12 @@ fun PromptBarWithVoice(
                 sendState = sendState,
                 onSend = onSend,
                 onStop = onStop ?: {},
+                colors = colors,
+                icons = icons,
             )
         },
         inputOverlay = if (recording) {
-            { VoiceRecordingStrip(recorderState) }
+            { VoiceRecordingStrip(recorderState, accentColor = colors.sendButtonContainer) }
         } else {
             null
         },
@@ -167,6 +173,8 @@ private fun TrailingMicOrSend(
     sendState: SendState,
     onSend: () -> Unit,
     onStop: () -> Unit,
+    colors: PromptBarColors,
+    icons: PromptBarIcons,
 ) {
     val locked = recorderState.phase == VoicePhase.RecordingLocked
     val kind = when {
@@ -174,6 +182,16 @@ private fun TrailingMicOrSend(
         textEmpty -> TrailingKind.Mic
         else -> TrailingKind.Send
     }
+    // Map the prompt-bar theming tokens onto voice-message's recorder colours so the mic glyph
+    // and its recording-highlight follow the active style accent instead of voice-message's
+    // own defaults. Idle mic glyph stays neutral (placeholderColor); the highlight + waveform
+    // use the accent (sendButtonContainer).
+    val recorderColors = VoiceMessageDefaults.recorderColors(
+        micColor = colors.placeholderColor,
+        micActiveColor = colors.sendButtonContainer,
+        waveformColor = colors.sendButtonContainer,
+        lockIconColor = colors.sendButtonContainer,
+    )
     AnimatedContent(
         targetState = kind,
         transitionSpec = {
@@ -183,13 +201,17 @@ private fun TrailingMicOrSend(
         label = "prompt_bar_voice_morph",
     ) { target ->
         when (target) {
-            TrailingKind.Mic -> VoiceMicButton(state = recorderState)
+            TrailingKind.Mic -> VoiceMicButton(state = recorderState, colors = recorderColors)
             TrailingKind.LockedSend -> FilledIconButton(
                 onClick = { recorderState.sendFromLock() },
                 modifier = Modifier.size(40.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = colors.sendButtonContainer,
+                    contentColor = colors.sendButtonContent,
+                ),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Send,
+                    imageVector = icons.send,
                     contentDescription = "Send voice message",
                 )
             }
@@ -197,6 +219,8 @@ private fun TrailingMicOrSend(
                 sendState = sendState,
                 onSend = onSend,
                 onStop = onStop,
+                colors = colors,
+                icons = icons,
             )
         }
     }
@@ -208,11 +232,14 @@ private fun TrailingMicOrSend(
  * slide-to-cancel hint.
  */
 @Composable
-private fun VoiceRecordingStrip(recorderState: VoiceRecorderState) {
+private fun VoiceRecordingStrip(
+    recorderState: VoiceRecorderState,
+    accentColor: androidx.compose.ui.graphics.Color,
+) {
     val cancelling = recorderState.phase == VoicePhase.Cancelling
     val locked = recorderState.phase == VoicePhase.RecordingLocked
     val errorColor = MaterialTheme.colorScheme.error
-    val waveColor = if (cancelling) errorColor else MaterialTheme.colorScheme.primary
+    val waveColor = if (cancelling) errorColor else accentColor
 
     // No background: the strip overlays the textfield area transparently so the PromptBar card's
     // own surface (which carries a 1.dp tonal elevation) shows through and matches exactly. The
