@@ -1,6 +1,7 @@
 package io.github.nadeemiqbal.promptbar.sample
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import io.github.nadeemiqbal.llmtypewriter.SpeedCurve
 import io.github.nadeemiqbal.llmtypewriter.StreamingTypewriter
@@ -47,7 +53,9 @@ import io.github.nadeemiqbal.promptbar.MentionProvider
 import io.github.nadeemiqbal.promptbar.ModelOption
 import io.github.nadeemiqbal.promptbar.PromptAttachment
 import io.github.nadeemiqbal.promptbar.PromptBar
+import io.github.nadeemiqbal.promptbar.PromptBarColors
 import io.github.nadeemiqbal.promptbar.PromptBarDefaults
+import io.github.nadeemiqbal.promptbar.PromptBarIcons
 import io.github.nadeemiqbal.promptbar.voice.PromptBarWithVoice
 import io.github.nadeemiqbal.promptbar.voice.rememberVoiceAttachmentStore
 import io.github.nadeemiqbal.promptbar.PromptTemplate
@@ -143,10 +151,96 @@ private val FakeReplies = listOf(
     """.trimIndent(),
 )
 
+/**
+ * A bundled composer look (colours + icons + shapes), demoing prompt-bar's theming API. The
+ * sample toggles between two presets to show how completely a consumer can rebrand the bar.
+ */
+private data class ComposerStyle(
+    val name: String,
+    val colors: PromptBarColors,
+    val icons: PromptBarIcons,
+    val shape: Shape,
+    val chipShape: Shape,
+    val accent: Color,
+)
+
+/** WhatsApp-flavoured preset: green accent, pill shapes, filled paper-plane + filled mic. */
+@Composable
+private fun whatsAppStyle(): ComposerStyle {
+    val green = Color(0xFF25D366)
+    return ComposerStyle(
+        name = "WhatsApp",
+        accent = green,
+        colors = PromptBarDefaults.colors(
+            sendButtonContainer = green,
+            sendButtonContent = Color.White,
+            cursorColor = green,
+        ),
+        icons = PromptBarDefaults.icons(
+            send = Icons.AutoMirrored.Filled.Send,
+            mic = Icons.Filled.Mic,
+        ),
+        shape = RoundedCornerShape(26.dp),
+        chipShape = RoundedCornerShape(18.dp),
+    )
+}
+
+/** Telegram-flavoured preset: blue accent, squarer shapes, the default outlined icon set. */
+@Composable
+private fun telegramStyle(): ComposerStyle {
+    val blue = Color(0xFF2AABEE)
+    return ComposerStyle(
+        name = "Telegram",
+        accent = blue,
+        colors = PromptBarDefaults.colors(
+            sendButtonContainer = blue,
+            sendButtonContent = Color.White,
+            cursorColor = blue,
+        ),
+        icons = PromptBarDefaults.icons(),
+        shape = RoundedCornerShape(12.dp),
+        chipShape = RoundedCornerShape(8.dp),
+    )
+}
+
+/** Pill segmented toggle for switching the composer style. Selected pill uses the style accent. */
+@Composable
+private fun StyleToggle(
+    styles: List<ComposerStyle>,
+    selectedName: String,
+    onSelect: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        styles.forEach { s ->
+            val selected = s.name == selectedName
+            Text(
+                text = s.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (selected) s.accent else Color.Transparent)
+                    .clickable { onSelect(s.name) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            )
+        }
+    }
+}
+
 @Composable
 private fun ChatScreen() {
     val promptState = rememberPromptBarState()
     val voiceStore = rememberVoiceAttachmentStore()
+
+    // Theming demo: toggle the composer between two brand presets at runtime.
+    val whatsApp = whatsAppStyle()
+    val telegram = telegramStyle()
+    var styleName by remember { mutableStateOf(whatsApp.name) }
+    val style = if (styleName == whatsApp.name) whatsApp else telegram
     val scope = rememberCoroutineScope()
 
     val messages = remember { mutableStateListOf<ChatItem>() }
@@ -221,11 +315,17 @@ private fun ChatScreen() {
             Column {
                 Text("AI Chat — Compose Multiplatform", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "prompt-bar + llm-typewriter",
+                    "prompt-bar + llm-typewriter · ${style.name} style",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            // Style toggle: switches the composer's colours / icons / shapes live.
+            StyleToggle(
+                styles = listOf(whatsApp, telegram),
+                selectedName = styleName,
+                onSelect = { styleName = it },
+            )
         }
 
         // Message list
@@ -248,6 +348,10 @@ private fun ChatScreen() {
             PromptBarWithVoice(
                 state = promptState,
                 voiceStore = voiceStore,
+                colors = style.colors,
+                icons = style.icons,
+                shape = style.shape,
+                chipShape = style.chipShape,
                 onSend = {
                     if (promptState.text.isBlank() && promptState.attachments.isEmpty()) return@PromptBarWithVoice
                     val userId = nextId++
