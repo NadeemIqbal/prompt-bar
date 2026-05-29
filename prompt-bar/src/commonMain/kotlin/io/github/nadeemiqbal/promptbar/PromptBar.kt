@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,12 +85,6 @@ fun PromptBar(
     inputOverlay: (@Composable () -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
-
-    // When an input overlay (voice recording strip) appears, drop focus so the soft keyboard
-    // dismisses and no stray cursor blinks behind the strip.
-    LaunchedEffect(inputOverlay != null) {
-        if (inputOverlay != null) focusManager.clearFocus()
-    }
 
     Column(
         modifier = modifier.testTag("prompt_bar"),
@@ -209,17 +202,26 @@ fun PromptBar(
                         // textfield must not accept input: it sits behind the transparent overlay
                         // and would otherwise swallow keystrokes (hardware keyboard on Desktop, or
                         // a still-focused soft keyboard), leaking typed text in behind the
-                        // waveform. Disabling drops focus and blocks key + pointer input.
-                        val inputEnabled = inputOverlay == null
+                        // waveform.
+                        //
+                        // We use `readOnly` (not `enabled = false`) on purpose: readOnly blocks
+                        // all edits but KEEPS focus, so on mobile the soft keyboard stays up when
+                        // the user taps the mic mid-typing. That avoids the dismiss/re-show
+                        // flicker `enabled = false` (which drops focus) would cause. The empty
+                        // field means there's nothing to edit anyway; we just need typing inert.
+                        val recordingActive = inputOverlay != null
                         BasicTextField(
                             value = state.fieldValue,
-                            onValueChange = { if (inputEnabled) state.fieldValue = it },
-                            enabled = inputEnabled,
+                            onValueChange = { if (!recordingActive) state.fieldValue = it },
+                            readOnly = recordingActive,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("prompt_bar_textfield")
                                 .padding(vertical = 8.dp)
                                 .onKeyEvent { event ->
+                                    // Swallow all key events while recording so a hardware Enter
+                                    // (or any key) can't act on the field behind the overlay.
+                                    if (recordingActive) return@onKeyEvent true
                                     if (event.type == KeyEventType.KeyDown && event.key == Key.Enter && !event.isShiftPressed) {
                                         if (state.sendState == SendState.Ready) {
                                             onSend()
