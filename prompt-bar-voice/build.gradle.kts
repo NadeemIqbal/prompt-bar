@@ -17,7 +17,7 @@ val libVersion: String =
     (System.getenv("RELEASE_VERSION") ?: findProperty("version") as String?)
         ?.removePrefix("v")
         ?.takeUnless { it.isBlank() || it == "unspecified" }
-        ?: "0.2.0"
+        ?: "0.2.1"
 
 group = "io.github.nadeemiqbal"
 version = libVersion
@@ -55,12 +55,13 @@ kotlin {
             api(project(":prompt-bar"))
             // voice-message-audio brings the real mic capture; voice-message brings the
             // VoiceRecorderInput composable + state machine. Both ship at 0.3.0.
-            api("io.github.nadeemiqbal:voice-message:0.3.0")
-            api("io.github.nadeemiqbal:voice-message-audio:0.3.0")
+            api("io.github.nadeemiqbal:voice-message:0.3.1")
+            api("io.github.nadeemiqbal:voice-message-audio:0.3.1")
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.ui)
             implementation(compose.material3)
+            implementation(compose.materialIconsExtended)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

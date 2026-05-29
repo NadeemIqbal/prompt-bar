@@ -72,6 +72,15 @@ fun PromptBar(
     showCounter: Boolean = true,
     modelSelector: (@Composable () -> Unit)? = null,
     customAttachmentPreview: ((PromptAttachment) -> (@Composable () -> Unit)?)? = null,
+    // When provided, replaces the built-in Send/Stop button in the bottom control row. The slot
+    // receives the current [SendState] so a custom control (e.g. a mic that morphs into a send
+    // button when the field is non-empty) can react to send-readiness. The `prompt-bar-voice`
+    // companion uses this to drop in a hold-to-record mic.
+    trailingButton: (@Composable (SendState) -> Unit)? = null,
+    // When provided, drawn on top of the text-field area (filling it). Used to take the input
+    // over with a live recording strip while a voice message is being captured. `null` content
+    // means the textfield shows normally.
+    inputOverlay: (@Composable () -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -181,7 +190,8 @@ fun PromptBar(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    // Auto-growing multi-line BasicTextField.
+                    // Auto-growing multi-line BasicTextField, with an optional overlay (the voice
+                    // recording strip) drawn on top while capturing.
                     Box(modifier = Modifier.weight(1f)) {
                         BasicTextField(
                             value = state.fieldValue,
@@ -223,6 +233,13 @@ fun PromptBar(
                                 inner()
                             },
                         )
+                        // Voice recording strip (or any caller-supplied overlay) sits on top of
+                        // the textfield, covering the placeholder while active.
+                        if (inputOverlay != null) {
+                            Box(modifier = Modifier.matchParentSize()) {
+                                inputOverlay()
+                            }
+                        }
                     }
                 }
 
@@ -258,11 +275,15 @@ fun PromptBar(
                         )
                     }
                     Box(modifier = Modifier.weight(1f))
-                    SendStopButton(
-                        sendState = state.sendState,
-                        onSend = onSend,
-                        onStop = onStop ?: {},
-                    )
+                    if (trailingButton != null) {
+                        trailingButton(state.sendState)
+                    } else {
+                        SendStopButton(
+                            sendState = state.sendState,
+                            onSend = onSend,
+                            onStop = onStop ?: {},
+                        )
+                    }
                 }
             }
         }
