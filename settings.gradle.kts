@@ -21,11 +21,6 @@ dependencyResolutionManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
-        // Local testing of in-flight voice-message / voice-message-audio builds before they're
-        // published to Central. mavenLocal() is checked first so a `publishToMavenLocal` of
-        // 0.3.1 resolves here; on CI / for end users it's harmless (the artifacts are also on
-        // Central once released).
-        mavenLocal()
         mavenCentral()
     }
 }
