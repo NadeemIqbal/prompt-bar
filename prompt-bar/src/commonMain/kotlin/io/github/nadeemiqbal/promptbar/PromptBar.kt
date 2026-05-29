@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +86,12 @@ fun PromptBar(
     inputOverlay: (@Composable () -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
+
+    // When an input overlay (voice recording strip) appears, drop focus so the soft keyboard
+    // dismisses and no stray cursor blinks behind the strip.
+    LaunchedEffect(inputOverlay != null) {
+        if (inputOverlay != null) focusManager.clearFocus()
+    }
 
     Column(
         modifier = modifier.testTag("prompt_bar"),
@@ -198,9 +205,16 @@ fun PromptBar(
                     // Auto-growing multi-line BasicTextField, with an optional overlay (the voice
                     // recording strip) drawn on top while capturing.
                     Box(modifier = Modifier.weight(1f)) {
+                        // While an input overlay (the voice recording strip) is active, the
+                        // textfield must not accept input: it sits behind the transparent overlay
+                        // and would otherwise swallow keystrokes (hardware keyboard on Desktop, or
+                        // a still-focused soft keyboard), leaking typed text in behind the
+                        // waveform. Disabling drops focus and blocks key + pointer input.
+                        val inputEnabled = inputOverlay == null
                         BasicTextField(
                             value = state.fieldValue,
-                            onValueChange = { state.fieldValue = it },
+                            onValueChange = { if (inputEnabled) state.fieldValue = it },
+                            enabled = inputEnabled,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("prompt_bar_textfield")
